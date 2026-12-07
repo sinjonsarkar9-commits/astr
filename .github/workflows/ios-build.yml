@@ -1,0 +1,129 @@
+name: iOS Build, Test & Unsigned IPA (ASTRA KEY)
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Generate Xcode Project, Build Simulator, Run Tests & Package Unsigned IPA
+    runs-on: macos-15
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Select Stable Xcode & Inspect Environment
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun simctl list devices available | head -n 40
+
+      - name: 3. Install XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: 4. Generate Xcode Project from project.yml
+        run: |
+          xcodegen generate --spec project.yml
+
+      - name: 5. Validate Targets & Schemes
+        run: |
+          xcodebuild -list -project ASTRA_KEY.xcodeproj
+
+      - name: 6. Resolve Available iPhone Simulator Destination
+        id: sim
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data.get('devices', {}).items(), reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "udid=$SIM_UDID" >> "$GITHUB_OUTPUT"
+          echo "Selected Simulator UDID: $SIM_UDID"
+
+      - name: 7. Build Host App for iOS Simulator
+        run: |
+          mkdir -p build_logs
+          set -o pipefail
+          xcodebuild build \
+            -project ASTRA_KEY.xcodeproj \
+            -scheme ASTRA_KEY \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee build_logs/app_build.log
+
+      - name: 8. Build Keyboard Extension Target
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ASTRA_KEY.xcodeproj \
+            -scheme ASTRA_KEY_Keyboard \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee build_logs/keyboard_extension_build.log
+
+      - name: 9. Run XCTest Suite on iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project ASTRA_KEY.xcodeproj \
+            -scheme ASTRA_KEY \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build_logs/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee build_logs/unit_tests.log
+
+      - name: 10. Build Unsigned Release App for iPhone (iphoneos)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ASTRA_KEY.xcodeproj \
+            -scheme ASTRA_KEY \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build_ipa \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build_logs/ipa_release_build.log
+
+      - name: 11. Package Unsigned .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build_ipa/Build/Products/Release-iphoneos/ASTRA_KEY.app Payload/
+          zip -r ASTRA_KEY_Unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh ASTRA_KEY_Unsigned.ipa
+
+      - name: 12. Upload Unsigned .ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA_KEY_Unsigned_IPA
+          path: ASTRA_KEY_Unsigned.ipa
+          retention-days: 30
+
+      - name: 13. Upload Build Logs & Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astra-key-ios-build-logs
+          path: build_logs/
+          retention-days: 14
