@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRA KEY — Keyboard Preview (BN-AI update)</title>
+<style>
+  :root {
+    --canvas: rgb(13,13,18);
+    --kb-bg: rgb(20,20,26);
+    --key: rgb(41,41,51);
+    --key-pressed: rgb(64,61,87);
+    --special: rgb(31,31,41);
+    --border: rgba(255,255,255,0.08);
+    --text: rgb(245,245,250);
+    --text2: rgb(158,161,179);
+    --accent: rgb(138,107,250);
+    --accent2: rgb(82,148,252);
+    --card: rgb(28,28,36);
+    --toolbar: rgb(26,26,33);
+    --grad: linear-gradient(90deg, var(--accent), var(--accent2));
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Noto Sans Bengali", "Nirmala UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08080b; color: var(--text); min-height: 100vh; }
+  .layout { display: flex; gap: 28px; justify-content: center; align-items: flex-start; padding: 24px 16px 40px; flex-wrap: wrap; }
+  .phone { width: 390px; background: var(--canvas); border-radius: 44px; border: 10px solid #1b1b22; box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; display: flex; flex-direction: column; }
+  .statusbar { height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; }
+  .host { padding: 8px 14px 12px; flex: 1; }
+  .host-title { font-size: 12px; color: var(--text2); font-weight: 600; margin: 4px 2px 6px; display: flex; justify-content: space-between; }
+  .host-title button { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
+  textarea#field { width: 100%; height: 150px; resize: none; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 12px; font-size: 16px; line-height: 1.4; outline: none; font-family: inherit; }
+  textarea#field:focus { border-color: rgba(138,107,250,.5); }
+  .samples { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { background: var(--key); color: var(--text); border: 0; border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .chip:hover { background: var(--key-pressed); }
+
+  /* Keyboard */
+  .keyboard { background: var(--kb-bg); user-select: none; -webkit-user-select: none; padding-bottom: 18px; }
+  .toolbar { background: var(--toolbar); padding: 6px 6px 2px; }
+  .toprow { display: flex; align-items: center; gap: 6px; }
+  .switcher { display: flex; gap: 2px; padding: 2px; background: var(--special); border-radius: 999px; }
+  .switcher button { border: 0; background: transparent; color: var(--text2); font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+  .switcher button.active { background: var(--grad); color: #fff; }
+  .spacer { flex: 1; }
+  .pill { font-size: 10.5px; font-weight: 600; color: var(--text2); background: var(--special); padding: 4px 8px; border-radius: 999px; }
+  .aibuttons { display: flex; gap: 6px; margin-top: 6px; }
+  .aibtn { flex: 1; height: 34px; border-radius: 9px; border: 1px solid rgba(138,107,250,.45); background: var(--key); color: #fff; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+  .aibtn.primary { background: var(--grad); border-color: rgba(255,255,255,.18); }
+  .spinner { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .card { margin: 4px 6px; background: var(--card); border: 1px solid rgba(138,107,250,.35); border-radius: 10px; padding: 8px 10px; }
+  .card.error { background: rgba(255,59,48,.12); border-color: rgba(255,59,48,.35); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .small { font-size: 11px; color: var(--text2); }
+  .label { font-size: 11.5px; font-weight: 600; }
+  .result { margin: 6px 0; background: var(--kb-bg); border-radius: 7px; padding: 6px 8px; font-size: 14px; font-weight: 500; max-height: 64px; overflow-y: auto; white-space: pre-wrap; }
+  .btn { height: 30px; border-radius: 7px; border: 0; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0 12px; }
+  .btn.apply { flex: 1; background: var(--grad); color: #fff; font-weight: 700; }
+  .btn.retry { background: var(--key); color: var(--text); }
+  .btn.cancel { background: var(--special); color: var(--text2); }
+  .linkbtn { background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 11.5px; cursor: pointer; }
+  .xbtn { background: none; border: 0; color: var(--text2); font-weight: 700; cursor: pointer; }
+
+  .composer { margin: 0 6px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--card); border: 1px solid rgba(138,107,250,.32); border-radius: 8px; overflow: hidden; }
+  .composer .txt { flex: 1; white-space: nowrap; overflow: hidden; direction: rtl; text-align: left; font-size: 13.5px; }
+  .composer .txt span { direction: ltr; unicode-bidi: plaintext; }
+  .composer .placeholder { color: var(--text2); direction: ltr; }
+  .suggestions { display: flex; gap: 4px; margin: 0 6px; }
+  .suggestions button { flex: 1; height: 28px; border: 0; border-radius: 6px; background: rgba(31,31,41,.85); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .keys { padding: 0 4px; display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+  .krow { display: flex; gap: 5px; }
+  .krow.indent { padding: 0 14px; }
+  .key { flex: 1; height: 43px; border-radius: 8px; background: var(--key); border: .75px solid var(--border); color: var(--text); font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 1px rgba(0,0,0,.35); transition: transform .08s; white-space: nowrap; overflow: hidden; }
+  .bn .key { height: 41px; }
+  .key:active { transform: scale(.94); background: var(--key-pressed); }
+  .key.special { background: var(--special); font-size: 15px; font-weight: 500; }
+  .key.accent { background: var(--accent); border-color: rgba(138,107,250,.6); color: #fff; font-size: 14px; font-weight: 500; }
+  .key.accent:active { background: var(--accent2); }
+  .key.space { font-size: 13px; }
+  .w44 { flex: 0 0 44px; } .w48 { flex: 0 0 48px; } .w38 { flex: 0 0 38px; } .w30 { flex: 0 0 30px; } .w78 { flex: 0 0 78px; }
+  .number-key { position: relative; overflow: visible; }
+  .new-badge { position: absolute; top: -7px; right: -6px; background: #ff9f0a; color: #000; font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 6px; display: none; }
+  .show-badges .new-badge { display: block; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px 4px; padding: 4px 6px; height: 158px; overflow-y: auto; }
+  .emoji-grid button { background: none; border: 0; font-size: 26px; cursor: pointer; }
+  .homebar { height: 5px; width: 134px; background: #fff; opacity: .8; border-radius: 3px; margin: 10px auto 0; }
+
+  /* Side panel */
+  .panel { width: 380px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  .box { background: #121218; border: 1px solid #22222c; border-radius: 16px; padding: 16px; }
+  .box h2 { margin: 0 0 4px; font-size: 16px; }
+  .box h3 { margin: 12px 0 6px; font-size: 13px; color: var(--text2); text-transform: uppercase; letter-spacing: .04em; }
+  .box p, .box li { font-size: 13px; color: #c9cad6; line-height: 1.5; }
+  .box ul { padding-left: 18px; margin: 6px 0; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .field label { font-size: 12px; color: var(--text2); font-weight: 600; }
+  .field input, .field select { background: #0c0c11; color: var(--text); border: 1px solid #2a2a35; border-radius: 9px; padding: 8px 10px; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+  .inline { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .warn { font-size: 12px; color: #ffd60a; }
+  .muted { font-size: 12px; color: var(--text2); }
+  .changes li b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="phone" id="phone">
+    <div class="statusbar"><span>9:41</span><span>ASTRA KEY preview</span></div>
+    <div class="host">
+      <div class="host-title"><span>Text field (any app) — you can also paste Bangla here</span><button id="clearBtn">Clear</button></div>
+      <textarea id="field" spellcheck="false" placeholder="Tap keys below, paste Bangla text, or choose a sample…"></textarea>
+      <div class="samples" id="samples"></div>
+    </div>
+    <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <div class="panel">
+    <div class="box">
+      <h2>AI provider (for testing)</h2>
+      <p class="muted">Same routing as the app: primary provider first, then automatic fallback. Keys stay in this page's memory and are sent only to Google or Groq.</p>
+      <div class="field"><label>Primary provider</label>
+        <select id="primary"><option value="gemini">Gemini</option><option value="groq">Groq</option></select></div>
+      <div class="field"><label>Gemini API key</label><input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off"></div>
+      <div class="field"><label>Gemini model</label><select id="geminiModel"></select></div>
+      <div class="field"><label>Groq API key</label><input id="groqKey" type="password" placeholder="gsk_..." autocomplete="off"></div>
+      <div class="field"><label>Groq model</label><select id="groqModel"></select></div>
+      <div class="inline"><input type="checkbox" id="fallback" checked><label for="fallback">Enable secondary fallback</label></div>
+      <div class="inline" style="margin-top:8px"><input type="checkbox" id="demo"><label for="demo">UI demo mode (no key: returns <i>fake</i> sample text)</label></div>
+      <div class="inline" style="margin-top:8px"><input type="checkbox" id="badges" checked><label for="badges">Mark what's new on the keyboard</label></div>
+    </div>
+    <div class="box changes">
+      <h2>What changed</h2>
+      <ul>
+        <li><b>Bangla keyboard removed.</b> Modes are now EN and BN-AI only.</li>
+        <li><b>BN-AI: Normal Translate</b> → simple B2-level English. <b>Hard Translate</b> → native-level English with idioms and phrasal verbs.</li>
+        <li><b>123 key</b> in the BN-AI bottom-left corner, same as EN, with number and symbol layers.</li>
+        <li><b>Translate key</b> runs the highlighted mode (the last one you tapped), then turns into <b>Apply</b>.</li>
+        <li>With an empty composer, the translate buttons translate the <b>current line or selection in the text field</b>. This is how Bangla-script text gets translated.</li>
+      </ul>
+      <h3>Try</h3>
+      <ul>
+        <li>BN-AI → type <i>ami kal tomake phone dibo</i> → Normal, then Hard.</li>
+        <li>Paste <i>আমার আর ধৈর্য নেই</i> in the field, leave the composer empty, then tap Hard Translate.</li>
+        <li>Start a translation and switch to EN before it finishes. The result is discarded.</li>
+      </ul>
+      <p class="muted">This page mirrors the Swift code and uses the exact prompts from <code>PromptEngine.swift</code>. The real iOS build is compiled on macOS after you approve.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const PROMPT_DATA = /*__PROMPT_DATA__*/null;
+
+// ---------- Static data mirrored from the Swift sources ----------
+const ACTIONS = {
+  tiktok_slang:     { title: "TikTok Slang",     icon: "✨", temp: 0.6,  mode: "english" },
+  grammar_correct:  { title: "Grammar Correct",  icon: "✔︎", temp: 0.25, mode: "english" },
+  normal_translate: { title: "Normal Translate", icon: "💬", temp: 0.3,  mode: "banglish" },
+  hard_translate:   { title: "Hard Translate",   icon: "🔥", temp: 0.6,  mode: "banglish" },
+};
+const MODELS = {
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen", "gemini-4-argon", "gemini-4-carbon"],
+  groq: ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
+};
+const SAMPLES = [
+  { label: "English Slang", mode: "english", text: "I am honestly very tired today and do not want to go outside." },
+  { label: "Grammar Fix", mode: "english", text: "me and him was going to the store yesterday but it close early" },
+  { label: "Banglish → EN", mode: "banglish", text: "Ami ajke onek tired, baire jete iccha kortese na." },
+  { label: "বাংলা → EN", mode: "banglish", text: "আমি আজকে অনেক ক্লান্ত, তাই বাইরে যেতে চাই না।" },
+  { label: "Mixed → EN", mode: "banglish", text: "Kal exam ache, tai ajke ar hang out korte parbo na bro." },
+];
+const L1 = "qwertyuiop".split(""), L2 = "asdfghjkl".split(""), L3 = "zxcvbnm".split("");
+const N1 = "1234567890".split(""), N2 = ["-","/",":",";","(",")","$","&","@","\""], N3 = [".",",","?","!","'"];
+const S1 = ["[","]","{","}","#","%","^","*","+","="];
+const S2EN = ["_","\\","|","~","<",">","€","£","¥","•"], S2BN = ["_","\\","|","~","<",">","€","£","৳","•"];
+const VOCAB = ["the","that","this","there","their","they","them","then","than","thanks","thank","today","tomorrow","tonight","together","tired","time","think","thing","through","about","actually","after","again","always","almost","already","around","awesome","because","before","better","between","bring","busy","building","can't","could","coming","check","chill","cool","coffee","don't","doing","done","definitely","dinner","different","everyone","everything","excited","evening","enough","example","friend","friends","feeling","finished","finally","funny","going","good","great","getting","guess","guys","have","having","hello","here","happy","home","honestly","hopefully","I'm","I've","I'll","idea","important","instead","interesting","just","join","joke","know","keep","kind","kinda","like","later","little","looking","love","literally","lowkey","make","maybe","meeting","message","minute","morning","movie","much","need","never","next","nice","night","nothing","now","okay","only","outside","other","people","please","pretty","probably","project","phone","quick","quite","really","ready","right","remember","reply","sorry","sounds","something","someone","still","sure","start","sleep","very","video","vibe","want","what","when","where","which","while","with","work","working","would","won't","yeah","yesterday","you're","your","yours"];
+const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤩","😭","😤","🤔","🫡","😴","🤯","🥳","😅","🙃","😏","💀","🫶","🔥","✨","💯","🎉","❤️","💜","💙","🤍","🖤","👏","👍","👎","🙌","🙏","🤝","✌️","🤞","🤟","👌","🤙","💪","👀","🧠","🇧🇩"];
+
+// ---------- Fake "UITextDocumentProxy" backed by the textarea ----------
+const field = document.getElementById("field");
+let cursor = { start: 0, end: 0 };
+field.addEventListener("select", saveCursor);
+field.addEventListener("keyup", saveCursor);
+field.addEventListener("click", saveCursor);
+field.addEventListener("input", () => { saveCursor(); render(); });
+function saveCursor() { cursor = { start: field.selectionStart, end: field.selectionEnd }; }
+const proxy = {
+  get before() { return field.value.slice(0, cursor.start); },
+  get selected() { return field.value.slice(cursor.start, cursor.end); },
+  insertText(t) {
+    const v = field.value;
+    field.value = v.slice(0, cursor.start) + t + v.slice(cursor.end);
+    cursor.start = cursor.end = cursor.start + t.length;
+    syncCaret();
+  },
+  // iOS removes Bangla vowel signs / hasanta one at a time: delete one code point.
+  deleteBackward() {
+    if (cursor.end > cursor.start) { this.insertText(""); return; }
+    if (cursor.start === 0) return;
+    const before = field.value.slice(0, cursor.start);
+    const cps = Array.from(before);
+    cps.pop();
+    const nb = cps.join("");
+    field.value = nb + field.value.slice(cursor.start);
+    cursor.start = cursor.end = nb.length;
+    syncCaret();
+  },
+};
+function syncCaret() { field.setSelectionRange(cursor.start, cursor.end); }
+// Sets the whole field and puts the caret at the end, keeping the DOM selection in sync
+// (otherwise a queued "select" event can restore a stale caret position).
+function setField(text) { field.value = text; cursor = { start: text.length, end: text.length }; syncCaret(); }
+
+// ---------- Keyboard view model (mirrors KeyboardViewModel.swift) ----------
+const vm = {
+  mode: "english", shift: "lower", enLayer: "letters", bnLayer: "letters",
+  buffer: "", preferred: "normal_translate",
+  ai: { state: "idle" }, pendingTarget: null, controller: null, generation: 0,
+  lastShift: 0, lastSpace: 0,
+};
+
+function selectMode(m) {
+  if (vm.mode === m) return;
+  resetAI();
+  vm.mode = m; vm.enLayer = "letters"; vm.bnLayer = "letters"; vm.shift = "lower";
+  autoCap(); render();
+}
+function resetAI() {
+  if (vm.controller) vm.controller.abort();
+  vm.controller = null; vm.generation++; vm.pendingTarget = null; vm.ai = { state: "idle" };
+}
+function shiftChar(c) { return vm.shift === "lower" ? c.toLowerCase() : c.toUpperCase(); }
+function invalidateStale() { if (vm.ai.state === "preview" || vm.ai.state === "error") resetAI(); }
+
+function insertCharacter(c) {
+  if (vm.mode === "banglish") {
+    vm.buffer += shiftChar(c);
+    if (vm.shift === "shifted") vm.shift = "lower";
+    invalidateStale(); render(); return;
+  }
+  proxy.insertText(vm.enLayer === "letters" ? shiftChar(c) : c);
+  if (vm.shift === "shifted") vm.shift = "lower";
+  autoCap(); render();
+}
+function insertSpace() {
+  if (vm.mode === "banglish") { vm.buffer += " "; invalidateStale(); render(); return; }
+  const now = Date.now();
+  const b = proxy.before;
+  if (now - vm.lastSpace < 350 && b.length >= 2 && b.endsWith(" ") && /[\p{L}\p{N}]/u.test(b.slice(-2, -1))) {
+    proxy.deleteBackward(); proxy.insertText(". "); vm.lastSpace = 0;
+  } else { proxy.insertText(" "); vm.lastSpace = now; }
+  autoCap(); render();
+}
+function insertReturn() {
+  if (vm.mode === "banglish") {
+    if (vm.ai.state === "preview") applyAI();
+    else if (vm.ai.state === "loading") return;
+    else if (vm.buffer.trim()) triggerAI(vm.preferred);
+    else proxy.insertText("\n");
+    render(); return;
+  }
+  proxy.insertText("\n"); autoCap(); render();
+}
+function backspace() {
+  if (vm.mode === "banglish") {
+    if (vm.buffer) { vm.buffer = Array.from(vm.buffer).slice(0, -1).join(""); invalidateStale(); }
+    else proxy.deleteBackward();
+    render(); return;
+  }
+  proxy.deleteBackward(); autoCap(); render();
+}
+function shiftTap() {
+  const now = Date.now();
+  if (vm.shift === "lower") vm.shift = "shifted";
+  else if (vm.shift === "shifted") vm.shift = (now - vm.lastShift < 350) ? "caps" : "lower";
+  else vm.shift = "lower";
+  vm.lastShift = now; render();
+}
+function autoCap() {
+  if (vm.mode !== "english" || vm.shift === "caps") return;
+  const c = proxy.before;
+  const t = c.replace(/[ \t]+$/, "");
+  const yes = !c || !t || c.endsWith("\n") || (/[.!?।]$/.test(t) && c.endsWith(" "));
+  if (yes) vm.shift = "shifted"; else if (vm.shift === "shifted") vm.shift = "lower";
+}
+function currentWord() { const m = proxy.before.match(/[\p{L}']+$/u); return m ? m[0] : ""; }
+function suggestions() {
+  const w = currentWord();
+  if (!w) return ["I'm", "Hey", "Thanks"];
+  const lw = w.toLowerCase();
+  const cap = w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase();
+  return VOCAB.filter(v => v.toLowerCase().startsWith(lw) && v.toLowerCase() !== lw).slice(0, 3)
+    .map(v => cap ? v[0].toUpperCase() + v.slice(1) : v);
+}
+function applySuggestion(s) {
+  const w = currentWord();
+  for (let i = 0; i < Array.from(w).length; i++) proxy.deleteBackward();
+  proxy.insertText(s + " "); autoCap(); render();
+}
+
+// Mirrors DocumentTextManipulator.extractTargetText
+function extractTarget() {
+  const sel = proxy.selected.trim();
+  if (sel) return { text: sel, isSelection: true, segment: "" };
+  const before = proxy.before;
+  if (!before) return null;
+  let seg = before.slice(before.lastIndexOf("\n") + 1);
+  seg = seg.replace(/^\s+/, "");
+  const trimmed = seg.trim();
+  if (!trimmed) return null;
+  return { text: trimmed, isSelection: false, segment: seg };
+}
+// Mirrors DocumentTextManipulator.applyReplacement + deleteBackward(segment:)
+function applyReplacement(text, target) {
+  if (!target || target.isSelection) { proxy.insertText(text); return; }
+  let remaining = target.segment.length; // UTF-16 units, like the Swift code
+  let budget = Array.from(target.segment).length;
+  let prev = proxy.before;
+  while (remaining > 0 && budget > 0) {
+    proxy.deleteBackward(); budget--;
+    const cur = proxy.before;
+    const removed = prev.length - cur.length;
+    if (removed > 0 && prev.startsWith(cur) && removed <= remaining) remaining -= removed;
+    else break;
+    prev = cur;
+  }
+  proxy.insertText(text);
+}
+
+function triggerAI(action) {
+  resetAI();
+  if (ACTIONS[action].mode === "banglish") vm.preferred = action;
+  let input, target = null;
+  if (ACTIONS[action].mode === "banglish") {
+    if (vm.buffer.trim()) input = vm.buffer.trim();
+    else {
+      target = extractTarget();
+      if (!target) { vm.ai = { state: "error", action, message: "Type Bangla or Banglish first, then tap Normal or Hard Translate." }; render(); return; }
+      input = target.text;
+    }
+  } else {
+    target = extractTarget();
+    if (!target) { vm.ai = { state: "error", action, message: "Type or select some text before running an AI action." }; render(); return; }
+    input = target.text;
+  }
+  vm.pendingTarget = target;
+  vm.ai = { state: "loading", action };
+  const gen = ++vm.generation;
+  const controller = new AbortController();
+  vm.controller = controller;
+  render();
+  processAI(input, action, controller.signal).then(res => {
+    if (gen !== vm.generation) return;
+    vm.ai = { state: "preview", action, text: res.text, provider: res.provider, latency: res.latency, fallback: res.fallback };
+    render();
+  }).catch(err => {
+    if (err && err.name === "AbortError") return;
+    if (gen !== vm.generation) return;
+    vm.ai = { state: "error", action, message: err.message || String(err) };
+    render();
+  });
+}
+function applyAI() {
+  if (vm.ai.state !== "preview") return;
+  const out = vm.ai.text.trim();
+  const isTr = ACTIONS[vm.ai.action].mode === "banglish";
+  if (out) {
+    if (isTr && !vm.pendingTarget) {
+      const b = proxy.before;
+      const needsSpace = b.length > 0 && !/\s$/.test(b);
+      proxy.insertText(needsSpace ? " " + out : out);
+      vm.buffer = "";
+    } else applyReplacement(out, vm.pendingTarget);
+  }
+  vm.pendingTarget = null; vm.ai = { state: "idle" };
+  autoCap(); render();
+}
+function cancelAI() { resetAI(); render(); }
+function retryAI() { if (vm.ai.action) triggerAI(vm.ai.action); }
+
+// ---------- AI orchestrator & clients (mirror the Swift services) ----------
+const PROVIDER_NAMES = { gemini: "Google Gemini", groq: "Groq" };
+function sanitize(raw) {
+  let t = raw.trim();
+  if (t.startsWith("```")) {
+    const lines = t.split(/\r?\n/);
+    if (lines.length >= 2) { lines.shift(); if (lines.length && lines[lines.length - 1].trim().startsWith("```")) lines.pop(); t = lines.join("\n").trim(); }
+  }
+  const labels = ["translation:", "english translation:", "english:", "translated text:", "output:", "rewritten text:"];
+  const lab = labels.find(l => t.toLowerCase().startsWith(l));
+  if (lab) t = t.slice(lab.length).trim();
+  for (const [o, c] of [["\"", "\""], ["“", "”"]]) {
+    if (t.length >= 2 && t.startsWith(o) && t.endsWith(c)) {
+      const inner = t.slice(1, -1);
+      if (!inner.includes(o) && !inner.includes(c)) t = inner.trim();
+      break;
+    }
+  }
+  return t;
+}
+async function processAI(text, action, signal) {
+  if (document.getElementById("demo").checked) return demoResult(text, action, signal);
+  const primary = document.getElementById("primary").value;
+  const order = [primary];
+  if (document.getElementById("fallback").checked) order.push(primary === "gemini" ? "groq" : "gemini");
+  let lastErr = null;
+  for (let i = 0; i < order.length; i++) {
+    const p = order[i];
+    const key = document.getElementById(p + "Key").value.trim();
+    try {
+      if (!key) throw new Error(`No API key saved for ${PROVIDER_NAMES[p]}. Add one in ASTRA KEY → API Settings.`);
+      const model = document.getElementById(p + "Model").value;
+      const t0 = performance.now();
+      const out = p === "gemini" ? await callGemini(text, action, key, model, signal) : await callGroq(text, action, key, model, signal);
+      return { text: sanitize(out), provider: p, latency: Math.round(performance.now() - t0), fallback: i > 0 };
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("No AI provider is enabled. Enable Gemini or Groq in ASTRA KEY.");
+}
+async function callGemini(text, action, key, model, signal) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: PROMPT_DATA.prompts[action] }] },
+      contents: [{ role: "user", parts: [{ text }] }],
+      generationConfig: { temperature: ACTIONS[action].temp, maxOutputTokens: PROMPT_DATA.maxOutputTokens },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || res.statusText;
+    if (res.status === 401 || res.status === 403 || /api key/i.test(msg)) throw new Error("Your Google Gemini API key was rejected. Check the key in API Settings.");
+    if (res.status === 404) throw new Error(`Model '${model}' is not supported or unavailable on Google Gemini.`);
+    if (res.status === 429) throw new Error(/quota|billing/i.test(msg) ? "Google Gemini quota exhausted. Check billing or switch providers." : "Google Gemini rate limit reached. Wait a moment and retry.");
+    throw new Error(`Google Gemini error (${res.status}): ${msg}`);
+  }
+  const cand = data.candidates?.[0];
+  const out = (cand?.content?.parts || []).filter(p => p.thought !== true).map(p => p.text || "").join("");
+  if (!out.trim()) {
+    if (data.promptFeedback?.blockReason) throw new Error(`Unexpected response from Google Gemini: Request was blocked (${data.promptFeedback.blockReason}).`);
+    if (cand?.finishReason === "MAX_TOKENS") throw new Error("Unexpected response from Google Gemini: The model ran out of output tokens. Try a shorter text or a Flash-Lite model.");
+    throw new Error("Unexpected response from Google Gemini: Model returned an empty completion.");
+  }
+  return out;
+}
+async function callGroq(text, action, key, model, signal) {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: PROMPT_DATA.prompts[action] }, { role: "user", content: text }],
+      temperature: ACTIONS[action].temp, max_completion_tokens: PROMPT_DATA.maxOutputTokens,
+      // Same model-specific reasoning settings as GroqAPIClient.makePayload in the app.
+      ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low", include_reasoning: false }
+        : model.startsWith("qwen/") ? { reasoning_effort: "none", reasoning_format: "hidden" } : {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || res.statusText;
+    if (res.status === 401 || res.status === 403) throw new Error("Your Groq API key was rejected. Check the key in API Settings.");
+    if (res.status === 404) throw new Error(`Model '${model}' is not supported or unavailable on Groq.`);
+    if (res.status === 429) throw new Error(/quota|credits/i.test(msg) ? "Groq quota exhausted. Check billing or switch providers." : "Groq rate limit reached. Wait a moment and retry.");
+    throw new Error(`Groq error (${res.status}): ${msg}`);
+  }
+  const choice = data.choices?.[0];
+  const out = (choice?.message?.content || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+  if (!out.trim()) throw new Error(choice?.finish_reason === "length"
+    ? "Unexpected response from Groq: The model ran out of output tokens. Try a shorter text."
+    : "Unexpected response from Groq: Model returned an empty completion.");
+  return out;
+}
+function demoResult(text, action, signal) {
+  const samples = {
+    normal_translate: "I'm very tired today, so I don't feel like going out. [DEMO – fake output]",
+    hard_translate: "I'm totally wiped out today, I just can't be bothered to head out. [DEMO – fake output]",
+    tiktok_slang: "ngl I'm lowkey too tired to go out today fr [DEMO – fake output]",
+    grammar_correct: "He and I were going to the store yesterday, but it closed early. [DEMO – fake output]",
+  };
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => resolve({ text: samples[action], provider: "demo", latency: 900, fallback: false }), 900);
+    signal.addEventListener("abort", () => { clearTimeout(t); reject(new DOMException("aborted", "AbortError")); });
+  });
+}
+
+// ---------- Rendering (mirrors the SwiftUI views) ----------
+const kb = document.getElementById("keyboard");
+kb.addEventListener("mousedown", e => { if (!e.target.closest("input,select")) e.preventDefault(); });
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "onclick") el.addEventListener("click", v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+function key(label, onTap, cls = "") {
+  const el = h("div", { class: "key " + cls }, label);
+  let repeat = null;
+  el.addEventListener("pointerdown", e => {
+    e.preventDefault(); onTap();
+    if (cls.includes("repeat")) repeat = setTimeout(function tick() { onTap(); repeat = setTimeout(tick, 85); }, 380);
+  });
+  const stop = () => { clearTimeout(repeat); repeat = null; };
+  el.addEventListener("pointerup", stop); el.addEventListener("pointerleave", stop);
+  return el;
+}
+function render() {
+  kb.replaceChildren();
+  kb.classList.toggle("show-badges", document.getElementById("badges").checked);
+  kb.append(renderToolbar());
+  const bar = renderPreviewBar(); if (bar) kb.append(bar);
+  kb.append(vm.mode === "english" ? renderEnglish() : renderBanglish());
+  kb.append(h("div", { class: "homebar" }));
+}
+function renderToolbar() {
+  const sw = h("div", { class: "switcher" },
+    ["english", "banglish"].map(m => h("button", { class: vm.mode === m ? "active" : "", onclick: () => selectMode(m) }, m === "english" ? "EN" : "BN-AI")));
+  const p = document.getElementById("primary").value;
+  const pill = h("span", { class: "pill" }, document.getElementById("demo").checked ? "Demo" : (p === "gemini" ? "Gemini" : "Groq") + " • Auto");
+  const acts = vm.mode === "english" ? ["tiktok_slang", "grammar_correct"] : ["normal_translate", "hard_translate"];
+  const btns = acts.map((a, i) => {
+    const primary = vm.mode === "english" ? i === 0 : vm.preferred === a;
+    const loading = vm.ai.state === "loading" && vm.ai.action === a;
+    return h("button", { class: "aibtn" + (primary ? " primary" : ""), onclick: () => triggerAI(a) },
+      loading ? h("span", { class: "spinner" }) : ACTIONS[a].icon, ACTIONS[a].title);
+  });
+  return h("div", { class: "toolbar" }, h("div", { class: "toprow" }, sw, h("div", { class: "spacer" }), pill), h("div", { class: "aibuttons" }, btns));
+}
+function renderPreviewBar() {
+  const a = vm.ai;
+  if (a.state === "idle") return null;
+  if (a.state === "loading") {
+    return h("div", { class: "card row" }, h("span", { class: "spinner" }),
+      h("div", { style: "flex:1" }, h("div", { class: "label" }, `Running ${ACTIONS[a.action].title}...`),
+        h("div", { class: "small" }, ACTIONS[a.action].mode === "banglish" ? "Translating Bangla / Banglish to English" : "Generating contextual result")),
+      h("button", { class: "linkbtn", style: "color:var(--text2)", onclick: cancelAI }, "Cancel"));
+  }
+  if (a.state === "preview") {
+    const prov = a.provider === "demo" ? "Demo" : (a.provider === "gemini" ? "Gemini" : "Groq") + (a.fallback ? " Fallback" : "");
+    return h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", {}, ACTIONS[a.action].icon), h("span", { class: "label" }, ACTIONS[a.action].title), h("div", { class: "spacer" }), h("span", { class: "small" }, `${prov} • ${a.latency}ms`)),
+      h("div", { class: "result" }, a.text),
+      h("div", { class: "row" },
+        h("button", { class: "btn apply", onclick: applyAI }, "✓ Apply"),
+        h("button", { class: "btn retry", onclick: retryAI }, "↻ Retry"),
+        h("button", { class: "btn cancel", onclick: cancelAI }, "Cancel")));
+  }
+  return h("div", { class: "card error row" }, h("span", {}, "⚠️"), h("div", { style: "flex:1;font-size:11.5px" }, a.message),
+    h("button", { class: "linkbtn", onclick: retryAI }, "Retry"), h("button", { class: "xbtn", onclick: cancelAI }, "✕"));
+}
+function shiftIcon() { return vm.shift === "lower" ? "⇧" : vm.shift === "shifted" ? "⬆︎" : "⇪"; }
+function letterRows(layer, s2) {
+  if (layer === "numbers") return [N1, N2, N3];
+  if (layer === "symbols") return [S1, s2, N3];
+  return [L1, L2, L3];
+}
+function title(k, layer) { return layer === "letters" ? (vm.shift === "lower" ? k : k.toUpperCase()) : k; }
+function modifierKey(layer, setLayer) {
+  if (layer === "numbers") return key("#+=", () => { setLayer("symbols"); render(); }, "special w44");
+  if (layer === "symbols") return key("123", () => { setLayer("numbers"); render(); }, "special w44");
+  return key(shiftIcon(), shiftTap, (vm.shift === "lower" ? "special" : "accent") + " w44");
+}
+function renderEnglish() {
+  const wrap = h("div", {});
+  if (vm.enLayer === "emoji") {
+    wrap.append(h("div", { class: "emoji-grid" }, EMOJI.map(e => h("button", { onclick: () => { proxy.insertText(e); render(); } }, e))),
+      h("div", { class: "keys" }, h("div", { class: "krow" }, key("ABC", () => { vm.enLayer = "letters"; render(); }, "special w48"), h("div", { class: "spacer" }), key("⌫", backspace, "special w44 repeat"))));
+    return wrap;
+  }
+  wrap.append(h("div", { class: "suggestions" }, suggestions().map(s => h("button", { onclick: () => applySuggestion(s) }, s))));
+  const [r1, r2, r3] = letterRows(vm.enLayer, S2EN);
+  wrap.append(h("div", { class: "keys" },
+    h("div", { class: "krow" }, r1.map(k => key(title(k, vm.enLayer), () => insertCharacter(k)))),
+    h("div", { class: "krow" + (vm.enLayer === "letters" ? " indent" : "") }, r2.map(k => key(title(k, vm.enLayer), () => insertCharacter(k)))),
+    h("div", { class: "krow" }, modifierKey(vm.enLayer, l => vm.enLayer = l), r3.map(k => key(title(k, vm.enLayer), () => insertCharacter(k))), key("⌫", backspace, "special w44 repeat")),
+    h("div", { class: "krow" },
+      key(vm.enLayer === "letters" ? "123" : "ABC", () => { vm.enLayer = vm.enLayer === "letters" ? "numbers" : "letters"; render(); }, "special w48"),
+      key("🌐", () => {}, "special w38"),
+      key("☺︎", () => { vm.enLayer = "emoji"; render(); }, "special w38"),
+      key("ASTRA KEY", insertSpace, "space"),
+      key("return", insertReturn, "accent w78"))));
+  return wrap;
+}
+function renderBanglish() {
+  const wrap = h("div", { class: "bn" });
+  const comp = h("div", { class: "composer" }, h("span", { style: "color:var(--accent);font-size:12px" }, "💬"),
+    vm.buffer ? h("div", { class: "txt" }, h("span", {}, vm.buffer)) : h("div", { class: "txt placeholder" }, "Type Bangla or Banglish (e.g. Ami ajke onek tired)..."),
+    vm.buffer ? h("button", { class: "xbtn", onclick: () => { vm.buffer = ""; if (vm.ai.state !== "idle") resetAI(); render(); } }, "⊗") : null);
+  const [r1, r2, r3] = letterRows(vm.bnLayer, S2BN);
+  const numberKey = key(vm.bnLayer === "letters" ? "123" : "ABC", () => { vm.bnLayer = vm.bnLayer === "letters" ? "numbers" : "letters"; render(); }, "special w48 number-key");
+  numberKey.append(h("span", { class: "new-badge" }, "NEW"));
+  const ret = vm.ai.state === "preview" ? "Apply" : (vm.buffer.trim() ? "Translate" : "return");
+  wrap.append(comp, h("div", { class: "keys" },
+    h("div", { class: "krow" }, r1.map(k => key(title(k, vm.bnLayer), () => insertCharacter(k)))),
+    h("div", { class: "krow" + (vm.bnLayer === "letters" ? " indent" : "") }, r2.map(k => key(title(k, vm.bnLayer), () => insertCharacter(k)))),
+    h("div", { class: "krow" }, modifierKey(vm.bnLayer, l => vm.bnLayer = l), r3.map(k => key(title(k, vm.bnLayer), () => insertCharacter(k))), key("⌫", backspace, "special w44 repeat")),
+    h("div", { class: "krow" },
+      numberKey,
+      key("🌐", () => {}, "special w38"),
+      key(",", () => insertCharacter(","), "special w30"),
+      key("BN-AI space", insertSpace, "space"),
+      key(".", () => insertCharacter("."), "special w30"),
+      key(ret, insertReturn, "accent w78"))));
+  return wrap;
+}
+
+// ---------- Setup ----------
+for (const p of ["gemini", "groq"]) {
+  const sel = document.getElementById(p + "Model");
+  MODELS[p].forEach(m => sel.append(h("option", { value: m }, m)));
+}
+document.getElementById("samples").append(...SAMPLES.map(s => h("button", { class: "chip", onclick: () => {
+  selectMode(s.mode);
+  if (s.mode === "banglish") { vm.buffer = s.text; resetAI(); }
+  else { setField(s.text); autoCap(); }
+  render();
+} }, s.label)));
+document.getElementById("clearBtn").addEventListener("click", () => { setField(""); vm.buffer = ""; resetAI(); autoCap(); render(); });
+["primary", "demo", "badges"].forEach(id => document.getElementById(id).addEventListener("change", render));
+autoCap();
+render();
+</script>
+</body>
+</html>
